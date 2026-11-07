@@ -1,0 +1,9 @@
+[package]
+name = "flight_condition"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+ndarray = "0.17.2"
+ninterp = "0.11.2"
+rand = "0.10.3"
