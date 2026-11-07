@@ -3,8 +3,11 @@
 use std::time::Instant;
 use rand::RngExt;
 
-// mod flight_condition;
+mod position;
 mod atmos;
+mod airspeed;
+mod flight_condition;
+
 // mod chat;
 fn main() {
 
