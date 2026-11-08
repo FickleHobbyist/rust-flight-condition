@@ -1,4 +1,4 @@
-use std::fmt;
+use std::{fmt, iter::zip};
 use crate::constants::*;
 
 const H_BASE: [f64; 8] = [0.0, 11000.0, 20000.0, 32000.0, 47000.0, 51000.0, 71000.0, 84852.0];
@@ -14,6 +14,7 @@ pub struct Atmos {
     pub a:      Vec<f64>, // speed of sound
     pub mu:     Vec<f64>, // dynamic viscosity
     pub nu:     Vec<f64>, // kinematic viscosity
+    pub dT_ISA: Vec<f64>, // temperature increment from standard day
 }
 impl Default for Atmos {
     fn default() -> Self {
@@ -21,9 +22,10 @@ impl Default for Atmos {
             Pamb: vec![P0],
             Tamb: vec![T0],
             rho:  vec![RHO0],
-            a:  Default::default(),
+            a:  vec![A0],
             mu: Default::default(),
             nu: Default::default(),
+            dT_ISA: Default::default(),
         }
     }
 }
@@ -38,15 +40,17 @@ impl fmt::Display for Atmos {
     }
 }
 impl Atmos {
-    pub fn new(h_geopotential: &[f64]) -> Self {
+    pub fn new() -> Self {
         let mut obj: Atmos = Self {
             ..Default::default()
         };
-        obj.update(h_geopotential);
+        obj.update(&[0.0], &[0.0]);
         return obj
     }
-    pub fn update(self: &mut Self, h_geopotential: &[f64]) {
+    pub fn update(self: &mut Self, h_geopotential: &[f64], dT_ISA: &[f64]) {
         let n = h_geopotential.len();
+
+        self.dT_ISA = dT_ISA.to_vec();
 
         // preallocate all fields
         self.Pamb = Vec::with_capacity(n);
@@ -56,22 +60,25 @@ impl Atmos {
         self.mu = Vec::with_capacity(n);
         self.nu = Vec::with_capacity(n);
 
-        for &h in h_geopotential {
+        for (&h, &dT) in zip(h_geopotential, dT_ISA) {
             let i_base = (0..7)
                 .find(|&i| h < H_BASE[i+1])
                 .unwrap_or(6);
 
             let dh = h - H_BASE[i_base];
             let t_lapse = T_LAPSE[i_base];
+            
+            // apply this temperature offset to base layer temperatures
+            let tb: Vec<f64> = TAMB_BASE.into_iter().map(|t| {t+dT}).collect();
 
-            let Tamb = TAMB_BASE[i_base] +  t_lapse * dh;
+            let Tamb = tb[i_base] +  t_lapse * dh;
 
             let Pamb = if t_lapse.abs() < 1e-12 {
                 // isothermal layer
-                PAMB_BASE[i_base] * (-(G0*dh) / (R*TAMB_BASE[i_base])).exp()
+                PAMB_BASE[i_base] * (-(G0*dh) / (R*tb[i_base])).exp()
             } else {
                 // non-isothermal layer
-                PAMB_BASE[i_base] * (TAMB_BASE[i_base]/Tamb).powf(G0/(R*t_lapse))
+                PAMB_BASE[i_base] * (tb[i_base]/Tamb).powf(G0/(R*t_lapse))
             };
 
             let rho = Pamb / (R*Tamb);
