@@ -1,9 +1,12 @@
 // TODO
 // Compute various altitude types from geopotential and atmospheric properties
 
-#[derive(Default)]
+use crate::atmos::*;
+use crate::constants::*;
+
+#[derive(Default, Debug)]
 pub struct Position {
-    Altitude: Altitude,
+    pub Altitude: Altitude,
     Latitude: Vec<f64>,
     Longitude: Vec<f64>,
 }
@@ -16,13 +19,21 @@ impl Position {
         }
     }
 }
+
+pub enum AltitudeType {
+    Geopotential,
+    Geometric,
+    Pressure,
+    Density,
+    Ground,
+}
 #[derive(Debug)]
 pub struct Altitude {
-    Geopotential: f64,
-    Geometric: f64,
-    Pressure: f64,
-    Density: f64,
-    Ground: f64,
+    pub Geopotential:   Vec<f64>,
+    pub Geometric:      Vec<f64>,
+    pub Pressure:       Vec<f64>,
+    pub Density:        Vec<f64>,
+    pub Ground:         Vec<f64>,
 }
 impl Default for Altitude {
     fn default() -> Self {
@@ -31,7 +42,7 @@ impl Default for Altitude {
             Geometric: Default::default(),
             Pressure: Default::default(),
             Density: Default::default(),
-            Ground: f64::NEG_INFINITY,
+            Ground: vec![f64::NEG_INFINITY],
         }
     }
 }
@@ -41,4 +52,49 @@ impl Altitude {
             ..Default::default()
         }
     }
+    pub fn set_altitude(self: &mut Self, atmos: &Atmos, alt: &[f64], alt_type: AltitudeType) {
+        // assign proper field
+        match alt_type {
+            AltitudeType::Geopotential => {self.Geopotential = alt.to_vec()},
+            AltitudeType::Geometric => {self.Geometric = alt.to_vec()},
+            AltitudeType::Pressure => {self.Pressure = alt.to_vec()},
+            AltitudeType::Density => {self.Density = alt.to_vec()},
+            AltitudeType::Ground => {self.Ground = alt.to_vec()},
+        }
+        
+        // update other types given atmos
+        match alt_type {
+            AltitudeType::Geopotential => {
+                self.Geometric = alt_geopotential_to_geometric(alt);
+            },
+            AltitudeType::Geometric => {
+                self.Geopotential = alt_geometric_to_geopotential(alt);
+            },
+            AltitudeType::Pressure => {
+                todo!()
+            },
+            AltitudeType::Density => {
+                todo!()
+            },
+            AltitudeType::Ground => {
+                todo!()
+            },
+        }
+    }
+}
+
+pub fn alt_geometric_to_geopotential(z: &[f64]) -> Vec<f64> {
+    let mut h = Vec::with_capacity(z.len());
+    for z_ in z {
+        h.push(R_EARTH*z_/(R_EARTH+z_));
+    }
+    return h
+}
+
+pub fn alt_geopotential_to_geometric(h: &[f64]) -> Vec<f64> {
+    let mut z = Vec::with_capacity(h.len());
+    for h_ in h {
+        z.push(R_EARTH*h_/(R_EARTH-h_));
+    }
+    return z
 }
