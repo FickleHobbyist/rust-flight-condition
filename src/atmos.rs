@@ -1,15 +1,5 @@
 use std::fmt;
-
-// Atmospheric constants
-pub const P0: f64 = 101325.0; // Pascal, sea level static pressure
-pub const T0: f64 = 288.15; // Kelvin, sea level static temperature
-pub const RHO0: f64 = 1.2250; // kg/m^3, sea level density
-pub const G0: f64 = 9.80665; // m/s^2, acceleration of gravity
-pub const R: f64 = 287.052874; // J/(kg*K), gas constant for air
-pub const GAMMA: f64 = 1.4; // heat capacity ratio for air, Cp / Cv = 1.4
-pub const SUTHERLAND_CONST: f64 = 110.4; // K, Sutherland's constant for air
-pub const T_REF: f64 = 273.15; // K, reference temperature for Sutherland's law
-pub const MU_REF: f64 = 1.1716e-5; // Pa*s, reference dynamic viscosity
+use crate::constants::*;
 
 const H_BASE: [f64; 8] = [0.0, 11000.0, 20000.0, 32000.0, 47000.0, 51000.0, 71000.0, 84852.0];
 const PAMB_BASE: [f64; 8] = [P0, 22632.1, 5474.89, 868.019, 110.906, 66.9389, 3.95642, f64::NAN];
