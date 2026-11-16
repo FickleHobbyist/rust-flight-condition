@@ -25,7 +25,7 @@ impl FlightCondition {
         let dT_ISA = dT_ISA.unwrap_or(&default_dISA);
         
         self.Position.Altitude.set_altitude(&self.Atmos, alt, alt_type);
-        self.Atmos.update(&self.Position.Altitude.Geopotential, dT_ISA);
+        // self.Atmos.update(&self.Position.Altitude.Geopotential, dT_ISA);
     }
 
     // -------------------------------------------

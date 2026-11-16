@@ -1,28 +1,86 @@
-use std::{fmt, iter::zip};
+use std::collections::HashMap;
+use std::{fmt, sync::LazyLock};
+use ndarray::prelude::*;
+// use ndarray::A
+use ndarray::{OwnedRepr};
+use ninterp::strategy::Step;
+use ninterp::{interpolator::{Extrapolate, Interp1D, Interp1DBase}};
+
+use crate::utils::BatchQuery;
+
 use crate::constants::*;
 
-const H_BASE: [f64; 8] = [0.0, 11000.0, 20000.0, 32000.0, 47000.0, 51000.0, 71000.0, 84852.0];
-const PAMB_BASE: [f64; 8] = [P0, 22632.1, 5474.89, 868.019, 110.906, 66.9389, 3.95642, f64::NAN];
-const TAMB_BASE: [f64; 8] = [T0, 216.65, 216.65, 228.65, 270.65, 270.65, 214.65, 186.946];
-const T_LAPSE: [f64; 8] = [-0.0065, 0.0, 0.001, 0.0028, 0.0, -0.0028, -0.002, f64::NAN];
+
+
+
+static INTERPS: LazyLock<HashMap<String,Interp1DBase<OwnedRepr<f64>, Step>>> =
+    LazyLock::new(|| {
+        let mut map: HashMap<String,Interp1DBase<OwnedRepr<f64>, Step>> = HashMap::with_capacity(4);
+
+        println!("Initializing Interp1D (This prints only once)...");
+        let h_base = array![0.0, 11000.0, 20000.0, 32000.0, 47000.0, 51000.0, 71000.0, 84852.0];
+        let pamb_base = array![P0, 22632.1, 5474.89, 868.019, 110.906, 66.9389, 3.95642, f64::NAN];
+        let tamb_base = array![T0, 216.65, 216.65, 228.65, 270.65, 270.65, 214.65, 186.946];
+        let t_lapse = array![-0.0065, 0.0, 0.001, 0.0028, 0.0, -0.0028, -0.002, f64::NAN];
+
+        map.insert("h_base".to_string(), Interp1D::new(
+            h_base.clone(),
+            h_base.clone(),
+            Step::lower(),
+            Extrapolate::Clamp,
+        )
+        .unwrap());
+
+        map.insert("pamb_base".to_string(), Interp1D::new(
+            h_base.clone(),
+            pamb_base,
+            Step::lower(),
+            Extrapolate::Clamp,
+        )
+        .unwrap());
+
+        map.insert("tamb_base".to_string(), Interp1D::new(
+            h_base.clone(),
+            tamb_base,
+            Step::lower(),
+            Extrapolate::Clamp,
+        )
+        .unwrap());
+        
+        map.insert("t_lapse".to_string(), Interp1D::new(
+            h_base,
+            t_lapse,
+            Step::lower(),
+            Extrapolate::Clamp,
+        )
+        .unwrap());
+
+        map
+
+    }
+);
+
+// let hb: Interp1DBase<OwnedRepr<[f64; 8]>, Step>
+
 
 #[derive(Debug)]
 pub struct Atmos {
-    pub Pamb:   Vec<f64>, // ambient (static) pressure
-    pub Tamb:   Vec<f64>, // ambient (static) temperature
-    pub rho:    Vec<f64>, // density
-    pub a:      Vec<f64>, // speed of sound
-    pub mu:     Vec<f64>, // dynamic viscosity
-    pub nu:     Vec<f64>, // kinematic viscosity
-    pub dT_ISA: Vec<f64>, // temperature increment from standard day
+    pub Pamb:   ArrayD<f64>, // ambient (static) pressure
+    pub Tamb:   ArrayD<f64>, // ambient (static) temperature
+    pub rho:    ArrayD<f64>, // density
+    pub a:      ArrayD<f64>, // speed of sound
+    pub mu:     ArrayD<f64>, // dynamic viscosity
+    pub nu:     ArrayD<f64>, // kinematic viscosity
+    pub dT_ISA: ArrayD<f64>, // temperature increment from standard day
 }
 impl Default for Atmos {
     fn default() -> Self {
+        
         Self {
-            Pamb: vec![P0],
-            Tamb: vec![T0],
-            rho:  vec![RHO0],
-            a:  vec![A0],
+            Pamb: ArrayD::from_elem(IxDyn(&[]), P0),
+            Tamb: ArrayD::from_elem(IxDyn(&[]), T0),
+            rho:  ArrayD::from_elem(IxDyn(&[]), RHO0),
+            a:  ArrayD::from_elem(IxDyn(&[]), A0),
             mu: Default::default(),
             nu: Default::default(),
             dT_ISA: Default::default(),
@@ -31,72 +89,70 @@ impl Default for Atmos {
 }
 impl fmt::Display for Atmos {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        writeln!(f, "Pamb={:?}", self.Pamb).ok();
-        writeln!(f, "Tamb={:?}", self.Tamb).ok();
-        writeln!(f, "rho={:?}", self.rho).ok();
-        writeln!(f, "a={:?}", self.a).ok();
-        writeln!(f, "mu={:?}", self.mu).ok();
-        writeln!(f, "nu={:?}", self.nu)
+        writeln!(f, "Pamb=({:?})", self.Pamb).ok();
+        writeln!(f, "Tamb=({:?})", self.Tamb).ok();
+        writeln!(f, "rho=({:?})", self.rho).ok();
+        writeln!(f, "a=({:?})", self.a).ok();
+        writeln!(f, "mu=({:?})", self.mu).ok();
+        writeln!(f, "nu=({:?})", self.nu)
     }
 }
 impl Atmos {
     pub fn new() -> Self {
-        let mut obj: Atmos = Self {
+        let obj: Atmos = Self {
             ..Default::default()
         };
-        obj.update(&[0.0], &[0.0]);
+        // obj.update(&[0.0], &[0.0]);
         return obj
     }
-    pub fn update(self: &mut Self, h_geopotential: &[f64], dT_ISA: &[f64]) {
-        let n = h_geopotential.len();
+    pub fn update(self: &mut Self, h_geopotential: ArrayD<f64>, dT_ISA: ArrayD<f64>) {
 
-        self.dT_ISA = dT_ISA.to_vec();
+        let h_query = BatchQuery::from_grids(&[&h_geopotential]).unwrap();
+        let h_t_query = BatchQuery::from_grids(&[&h_geopotential, &dT_ISA]).unwrap();
+        
+        let broadcast_ = |x: &ArrayD<f64>| x.broadcast(IxDyn(&h_t_query.broadcast_shape())).unwrap().to_owned();
 
-        // preallocate all fields
-        self.Pamb = Vec::with_capacity(n);
-        self.Tamb = Vec::with_capacity(n);
-        self.rho = Vec::with_capacity(n);
-        self.a = Vec::with_capacity(n);
-        self.mu = Vec::with_capacity(n);
-        self.nu = Vec::with_capacity(n);
+        let h = h_geopotential.broadcast(IxDyn(&h_t_query.broadcast_shape())).unwrap().to_owned();
+        let dt = dT_ISA.broadcast(IxDyn(&h_t_query.broadcast_shape())).unwrap().to_owned();
 
-        for (&h, &dT) in zip(h_geopotential, dT_ISA) {
-            let i_base = (0..7)
-                .find(|&i| h < H_BASE[i+1])
-                .unwrap_or(6);
+        let h_base = h_query.interpolate(INTERPS.get("h_base").unwrap()).unwrap();
+        let pamb_base = h_query.interpolate(INTERPS.get("pamb_base").unwrap()).unwrap();
+        let tamb_base = h_query.interpolate(INTERPS.get("tamb_base").unwrap()).unwrap() + dt;
+        let t_lapse = h_query.interpolate(INTERPS.get("t_lapse").unwrap()).unwrap();
 
-            let dh = h - H_BASE[i_base];
-            let t_lapse = T_LAPSE[i_base];
-            
-            // apply this temperature offset to base layer temperatures
-            let tb: Vec<f64> = TAMB_BASE.into_iter().map(|t| {t+dT}).collect();
+        let dh = h - h_base;
+        
+        self.Tamb = &tamb_base + &dh * &t_lapse;
 
-            let Tamb = tb[i_base] +  t_lapse * dh;
-
-            let Pamb = if t_lapse.abs() < 1e-12 {
+        // Preallocate Pamb
+        self.Pamb = Array::zeros(h_t_query.broadcast_shape());
+        azip!((
+            // Parameters
+            rv in &mut self.Pamb,
+            &pb in &broadcast_(&pamb_base),
+            &tb in &broadcast_(&tamb_base),
+            &tamb in &self.Tamb,
+            &tl in &broadcast_(&t_lapse),
+            &dh in &broadcast_(&dh)
+        ) { // calculate Pamb conditionally on lapse rate
+            *rv = if tl.abs() < 1e-12 {
                 // isothermal layer
-                PAMB_BASE[i_base] * (-(G0*dh) / (R*tb[i_base])).exp()
+                pb * (-(G0*dh) / (R*tb)).exp()        
             } else {
                 // non-isothermal layer
-                PAMB_BASE[i_base] * (tb[i_base]/Tamb).powf(G0/(R*t_lapse))
+                pb * (tb/tamb).powf(G0/(R*tl))
             };
+        });
 
-            let rho = Pamb / (R*Tamb);
+        self.rho = &self.Pamb / (R*&self.Tamb);
 
-            let a = (GAMMA * R * Tamb).sqrt();
-            
-            let mu = (MU_REF)*((Tamb/T_REF).powf(3.0/2.0))*((T_REF + SUTHERLAND_CONST)/(Tamb+SUTHERLAND_CONST));
+        self.a = (GAMMA * R * &self.Tamb).sqrt();
+        
+        self.mu = (MU_REF)*((&self.Tamb/T_REF).powf(3.0/2.0))*((T_REF + SUTHERLAND_CONST)/(&self.Tamb+SUTHERLAND_CONST));
 
-            let nu = mu / rho;
-
-            self.Tamb.push(Tamb);
-            self.Pamb.push(Pamb);
-            self.rho.push(rho);
-            self.a.push(a);
-            self.mu.push(mu);
-            self.nu.push(nu);
-        }
+        self.nu = &self.mu / &self.rho;
     }
+
     // pub fn in_imperial(&self) {
     //     // TODO
     // }
