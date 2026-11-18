@@ -89,6 +89,7 @@ impl Default for Atmos {
 }
 impl fmt::Display for Atmos {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        writeln!(f, "dT_ISA=({:?})", self.dT_ISA).ok();
         writeln!(f, "Pamb=({:?})", self.Pamb).ok();
         writeln!(f, "Tamb=({:?})", self.Tamb).ok();
         writeln!(f, "rho=({:?})", self.rho).ok();
@@ -112,15 +113,14 @@ impl Atmos {
         
         let broadcast_ = |x: &ArrayD<f64>| x.broadcast(IxDyn(&h_t_query.broadcast_shape())).unwrap().to_owned();
 
-        let h = h_geopotential.broadcast(IxDyn(&h_t_query.broadcast_shape())).unwrap().to_owned();
-        let dt = dT_ISA.broadcast(IxDyn(&h_t_query.broadcast_shape())).unwrap().to_owned();
+        self.dT_ISA = broadcast_(&dT_ISA);
 
         let h_base = h_query.interpolate(INTERPS.get("h_base").unwrap()).unwrap();
         let pamb_base = h_query.interpolate(INTERPS.get("pamb_base").unwrap()).unwrap();
-        let tamb_base = h_query.interpolate(INTERPS.get("tamb_base").unwrap()).unwrap() + dt;
+        let tamb_base = h_query.interpolate(INTERPS.get("tamb_base").unwrap()).unwrap() + dT_ISA;
         let t_lapse = h_query.interpolate(INTERPS.get("t_lapse").unwrap()).unwrap();
 
-        let dh = h - h_base;
+        let dh = h_geopotential - h_base;
         
         self.Tamb = &tamb_base + &dh * &t_lapse;
 
