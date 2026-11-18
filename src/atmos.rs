@@ -17,7 +17,7 @@ static INTERPS: LazyLock<HashMap<String,Interp1DBase<OwnedRepr<f64>, Step>>> =
     LazyLock::new(|| {
         let mut map: HashMap<String,Interp1DBase<OwnedRepr<f64>, Step>> = HashMap::with_capacity(4);
 
-        println!("Initializing Interp1D (This prints only once)...");
+        // println!("Initializing Interp1D (This prints only once)...");
         let h_base = array![0.0, 11000.0, 20000.0, 32000.0, 47000.0, 51000.0, 71000.0, 84852.0];
         let pamb_base = array![P0, 22632.1, 5474.89, 868.019, 110.906, 66.9389, 3.95642, f64::NAN];
         let tamb_base = array![T0, 216.65, 216.65, 228.65, 270.65, 270.65, 214.65, 186.946];

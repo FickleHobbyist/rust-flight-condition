@@ -1,4 +1,6 @@
 #![allow(non_snake_case)]
+use std::time::Instant;
+
 use ndarray::Array1;
 use ndarray::ArrayD;
 use ndarray::IxDyn;
@@ -26,7 +28,7 @@ fn main() {
     // let h: Vec<f64> = (0..1_000_000)
     //     .map(|_| rng.random_range(min..max))
     //     .collect();
-    // let tic = Instant::now();
+    let tic = Instant::now();
     let mut atmos = Atmos::new();
     let alt = vec2dim(&Array1::linspace(0.0, 85_000.0, 5), 1, Some(2)).unwrap().to_owned();
     let d_isa = vec2dim(&Array1::linspace(-15.0, 30.0, 3), 2, Some(2)).unwrap().to_owned();
@@ -35,13 +37,12 @@ fn main() {
     
     // let alt = ArrayD::from_elem(IxDyn(&[]), 12000.0);
     // let d_isa = ArrayD::from_elem(IxDyn(&[]), 0.0);
-    
+    // println!("alt={alt}");
     atmos.update(alt, d_isa);
+    // println!("atmos={atmos}");
 
-    println!("atmos={atmos:?}");
-
-    // let dur = tic.elapsed();
-    // println!("Time elapsed: {:?}", dur);
+    let dur = tic.elapsed();
+    println!("Time elapsed: {:?}", dur);
 
 
 
