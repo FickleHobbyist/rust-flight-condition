@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 use std::{fmt, sync::LazyLock};
-use ndarray::prelude::*;
+use ndarray::{Data, RawData, prelude::*};
 // use ndarray::A
 use ndarray::{OwnedRepr};
 use ninterp::strategy::Step;
@@ -106,16 +106,19 @@ impl Atmos {
         // obj.update(&[0.0], &[0.0]);
         return obj
     }
-    pub fn update(self: &mut Self, h_geopotential: ArrayD<f64>, dT_ISA: ArrayD<f64>) {
+    pub fn update<S>(self: &mut Self, h_geopotential: &ArrayBase<S, IxDyn>, dT_ISA: &ArrayBase<S, IxDyn>)
+    where 
+        S: Data<Elem = f64>,
+    {
 
         let h_query = BatchQuery::from_grids(&[&h_geopotential]).unwrap();
         let h_t_query = BatchQuery::from_grids(&[&h_geopotential, &dT_ISA]).unwrap();
         
-        let broadcast_ = |x: &ArrayD<f64>| x.broadcast(IxDyn(&h_t_query.broadcast_shape())).unwrap().to_owned();
+        let broadcast_ = |x: &ArrayBase<S, IxDyn>| x.broadcast(IxDyn(&h_t_query.broadcast_shape())).unwrap().to_owned();
 
-        self.dT_ISA = broadcast_(&dT_ISA);
+        self.dT_ISA = broadcast_(dT_ISA);
 
-        let h_base = h_query.interpolate(INTERPS.get("h_base").unwrap()).unwrap();
+        let h_base: ArrayBase<S,IxDyn> = h_query.interpolate(INTERPS.get("h_base").unwrap()).unwrap();
         let pamb_base = h_query.interpolate(INTERPS.get("pamb_base").unwrap()).unwrap();
         let tamb_base = h_query.interpolate(INTERPS.get("tamb_base").unwrap()).unwrap() + dT_ISA;
         let t_lapse = h_query.interpolate(INTERPS.get("t_lapse").unwrap()).unwrap();
@@ -129,8 +132,8 @@ impl Atmos {
         azip!((
             // Parameters
             rv in &mut self.Pamb,
-            &pb in &broadcast_(&pamb_base),
-            &tb in &broadcast_(&tamb_base),
+            &pb in &broadcast_(pamb_base),
+            &tb in &broadcast_(tamb_base),
             &tamb in &self.Tamb,
             &tl in &broadcast_(&t_lapse),
             &dh in &broadcast_(&dh)

@@ -1,11 +1,8 @@
 #![allow(non_snake_case)]
 use std::time::Instant;
 
-use ndarray::Array1;
-use ndarray::ArrayD;
-use ndarray::IxDyn;
-use ndarray::arr0;
-use ndarray::arr1;
+use ndarray::prelude::*;
+use ndarray::meshgrid;
 
 // use crate::flight_condition::*;
 // use crate::position::*;
@@ -30,10 +27,12 @@ fn main() {
     //     .collect();
     let tic = Instant::now();
     let mut atmos = Atmos::new();
-    let alt = vec2dim(&Array1::linspace(0.0, 85_000.0, 5), 1, Some(2)).unwrap().to_owned();
-    let d_isa = vec2dim(&Array1::linspace(-15.0, 30.0, 3), 2, Some(2)).unwrap().to_owned();
+    // let alt = vec2dim(&Array1::linspace(0.0, 85_000.0, 5), 1, Some(2)).unwrap().to_owned();
+    // let d_isa = vec2dim(&Array1::linspace(-15.0, 30.0, 3), 2, Some(2)).unwrap().to_owned();
 
-    
+    let alt = Array::linspace(0., 85_000., 5000);
+    let d_isa = Array::linspace(-15.0, 30.0, 3000);
+    let (alt, d_isa) = meshgrid((&alt, &d_isa), ndarray::MeshIndex::IJ);
     
     // let alt = ArrayD::from_elem(IxDyn(&[]), 12000.0);
     // let d_isa = ArrayD::from_elem(IxDyn(&[]), 0.0);
