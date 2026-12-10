@@ -5,9 +5,9 @@ use crate::airspeed::*;
 // #[derive(Default)]
 #[derive(Debug)]
 pub struct FlightCondition {
-    Position: Position,
-    Speed: Speed,
-    Atmos: Atmos,
+    pub Position: Position,
+    pub Speed: Speed,
+    pub Atmos: Atmos,
 }
 impl FlightCondition {
     pub fn new() -> Self {

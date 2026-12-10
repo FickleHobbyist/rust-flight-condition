@@ -134,7 +134,7 @@ pub fn mach_to_qc(Pamb: &[f64], mach: &[f64]) -> Vec<f64> {
 }
 
 pub fn qc_to_cas(qc: &[f64]) -> Vec<f64> {
-    let mut cas = Vec::with_capacity(qc.len());
+    let mut cas: Vec<f64> = Vec::with_capacity(qc.len());
     for qc_ in qc {
         cas.push(A0 * (5.0*( (qc_/P0+1.0).powf(2.0/7.0) - 1.0 )).sqrt());
     }
