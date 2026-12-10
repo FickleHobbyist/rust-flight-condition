@@ -8,5 +8,5 @@ pub const GAMMA: f64 = 1.4; // heat capacity ratio for air, Cp / Cv = 1.4
 pub const A0: f64 = 340.29399; // m/s, speed of sound at sea level (GAMMA*R*T0).sqrt()
 pub const SUTHERLAND_CONST: f64 = 110.4; // K, Sutherland's constant for air
 pub const T_REF: f64 = 273.15; // K, reference temperature for Sutherland's law
-pub const MU_REF: f64 = 1.1716e-5; // Pa*s, reference dynamic viscosity
+pub const MU_REF: f64 = 1.716e-5; // Pa*s, reference dynamic viscosity
 pub const R_EARTH: f64 = 6_356_766.0; // m, radius of earth per 1976 standard atmosphere
