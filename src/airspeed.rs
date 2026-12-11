@@ -23,6 +23,7 @@ pub struct Speed {
     Tt:     Vec<f64>, // total temperature
     q:      Vec<f64>, // dynamic pressure
     qc:     Vec<f64>, // compressible dynamic pressure
+    Re_L:   Vec<f64>, // Reynolds number per foot, 1/ft
 }
 impl Default for Speed {
     fn default() -> Self {
@@ -37,6 +38,7 @@ impl Default for Speed {
             Tt: vec![T0],
             q:  vec![0.0],
             qc: vec![0.0],
+            Re_L: vec![0.0],
         }
     }
 }
@@ -61,6 +63,7 @@ impl Speed {
         let a = &atmos.a;
         let Pamb = &atmos.Pamb;
         let Tamb = &atmos.Tamb;
+        let mu = &atmos.mu;
         // Set TAS
         self.Vtas = vtas.to_vec();
         // Update Mach
@@ -79,7 +82,9 @@ impl Speed {
         // Update Pt
         self.Pt = qc_to_pt(Pamb, &self.qc);
         // Update Tt
-        self.Tt = mach_to_tt(Tamb, &self.Mach)
+        self.Tt = mach_to_tt(Tamb, &self.Mach);
+        // Update Re_L
+        self.Re_L = re_per_m(rho, vtas, mu);
 
     }
     pub fn set_Mach(self: &mut Self, atmos: &Atmos, val: &[f64]) {
@@ -177,3 +182,11 @@ pub fn mach_to_tas(mach: &[f64], speed_of_sound: &[f64]) -> Vec<f64> {
     return tas
 }
 
+pub fn re_per_m(rho: &[f64], vtas: &[f64], mu: &[f64]) -> Vec<f64> {
+    assert!(rho.len() == vtas.len() && rho.len() == mu.len(), "Inputs must have same length");
+    let mut re: Vec<f64> = Vec::with_capacity(vtas.len());
+    for ((rho_, vtas_), mu_) in zip(rho, vtas).zip(mu) {
+        re.push(rho_*vtas_/mu_);
+    }
+    return re
+}
