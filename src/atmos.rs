@@ -35,13 +35,13 @@ impl Default for Atmos {
 }
 impl fmt::Display for Atmos {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        writeln!(f, "Pamb={:?}", self.Pamb).ok();
-        writeln!(f, "Tamb={:?}", self.Tamb).ok();
-        writeln!(f, "rho={:?}", self.rho).ok();
-        writeln!(f, "a={:?}", self.a).ok();
-        writeln!(f, "mu={:?}", self.mu).ok();
-        writeln!(f, "nu={:?}", self.nu).ok();
-        writeln!(f, "dT_ISA={:?}", self.dT_ISA)
+        writeln!(f, "Pamb: {:?}", self.Pamb).ok();
+        writeln!(f, "Tamb: {:?}", self.Tamb).ok();
+        writeln!(f, "rho: {:?}", self.rho).ok();
+        writeln!(f, "a: {:?}", self.a).ok();
+        writeln!(f, "mu: {:?}", self.mu).ok();
+        writeln!(f, "nu: {:?}", self.nu).ok();
+        writeln!(f, "dT_ISA: {:?}", self.dT_ISA)
     }
 }
 impl Atmos {

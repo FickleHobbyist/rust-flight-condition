@@ -1,4 +1,4 @@
-use std::iter::zip;
+use std::{fmt, iter::zip};
 use crate::constants::*;
 use crate::atmos::*;
 
@@ -40,6 +40,21 @@ impl Default for Speed {
             qc: vec![0.0],
             Re_L: vec![0.0],
         }
+    }
+}
+impl fmt::Display for Speed {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        writeln!(f, "speed_type: {:?}", self.speed_type).ok();
+        writeln!(f, "Vtas: {:?}", self.Vtas).ok();
+        writeln!(f, "Vias: {:?}", self.Vias).ok();
+        writeln!(f, "Vcas: {:?}", self.Vcas).ok();
+        writeln!(f, "Veas: {:?}", self.Veas).ok();
+        writeln!(f, "Mach: {:?}", self.Mach).ok();
+        writeln!(f, "Pt: {:?}", self.Pt).ok();
+        writeln!(f, "Tt: {:?}", self.Tt).ok();
+        writeln!(f, "q: {:?}", self.q).ok();
+        writeln!(f, "qc: {:?}", self.qc).ok();
+        writeln!(f, "Re_L: {:?}", self.Re_L)
     }
 }
 impl Speed {
@@ -84,7 +99,7 @@ impl Speed {
         // Update Tt
         self.Tt = mach_to_tt(Tamb, &self.Mach);
         // Update Re_L
-        self.Re_L = re_per_m(rho, vtas, mu);
+        self.Re_L = re_per_L(rho, vtas, mu);
 
     }
     pub fn set_Mach(self: &mut Self, atmos: &Atmos, val: &[f64]) {
@@ -166,10 +181,27 @@ pub fn eas_to_tas(rho:  &[f64], veas: &[f64]) -> Vec<f64> {
 
 pub fn tas_to_mach(vtas: &[f64], speed_of_sound: &[f64]) -> Vec<f64> {
     assert!(speed_of_sound.len() == vtas.len(), "Inputs must have same length");
-    let mut mach: Vec<f64> = Vec::with_capacity(vtas.len());
-    for (vtas_, a) in zip(vtas, speed_of_sound) {
-        mach.push(vtas_/a);
-    }
+
+    // 3 different loop structures for the same result?
+
+    // let mut mach: Vec<f64> = Vec::with_capacity(vtas.len());
+    // for (vtas_, a) in zip(vtas, speed_of_sound) {
+    //     mach.push(vtas_/a);
+    // }
+
+    // let mut mach = vec![0.0f64; vtas.len()];
+    // for ((&v, &a), m) in vtas.iter()
+    //     .zip(speed_of_sound.iter())
+    //     .zip(mach.iter_mut()) {
+    //         *m = v / a;
+    // }
+
+    let mach: Vec<f64> = vtas
+        .into_iter()
+        .zip(speed_of_sound)
+        .map(|( v,a)| v/a)
+        .collect();
+    
     return mach
 }
 
@@ -182,7 +214,7 @@ pub fn mach_to_tas(mach: &[f64], speed_of_sound: &[f64]) -> Vec<f64> {
     return tas
 }
 
-pub fn re_per_m(rho: &[f64], vtas: &[f64], mu: &[f64]) -> Vec<f64> {
+pub fn re_per_L(rho: &[f64], vtas: &[f64], mu: &[f64]) -> Vec<f64> {
     assert!(rho.len() == vtas.len() && rho.len() == mu.len(), "Inputs must have same length");
     let mut re: Vec<f64> = Vec::with_capacity(vtas.len());
     for ((rho_, vtas_), mu_) in zip(rho, vtas).zip(mu) {

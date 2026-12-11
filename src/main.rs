@@ -29,31 +29,29 @@ fn main() {
     // println!("FlightCondition looks like this:\n{fc:?}");
 
     let h = [
-        // -300.0,
+        -300.0,
         0.0,
-        // 5000.0, 
-        // 10000.0,
-        // 12000.0,
-        // 73000.0, 
-        // 85000.0,
+        5000.0, 
+        10000.0,
+        12000.0,
+        73000.0, 
+        85000.0,
     ];
 
     let vtas = [
-        // 100.0,
-        // 100.0,
-        // 100.0,
-        // 100.0,
-        100.0,
+        100.0; 7
     ];
 
     let dT_ISA = [
-        5.0,
+        5.0; 7
     ];
 
     fc.set_altitude(&h, AltitudeType::Geopotential, Some(&dT_ISA));
     fc.set_TAS(&vtas);
 
-    println!("FlightCondition looks like this:\n{}", fc.Atmos);
+    println!("atmos looks like this:\n{}", fc.Atmos);
+
+    println!("speed looks like this:\n{}", fc.Speed);
 
     // println!("h={h:?}");
     // println!("atmos looks like this:\n{atmos}");
