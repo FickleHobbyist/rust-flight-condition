@@ -1,6 +1,9 @@
-use std::{fmt, iter::zip};
+use std::fmt;
+use itertools::Itertools;
+use itertools::izip;
 use crate::constants::*;
 use crate::atmos::*;
+use crate::utils::*;
 
 #[derive(Default, Debug)]
 pub enum SpeedType {
@@ -57,6 +60,7 @@ impl fmt::Display for Speed {
         writeln!(f, "Re_L: {:?}", self.Re_L)
     }
 }
+
 impl Speed {
     pub fn new() -> Self {
         Self {
@@ -108,117 +112,104 @@ impl Speed {
 }
 
 pub fn qc_to_pt(Pamb: &[f64], qc: &[f64]) -> Vec<f64> {
-    let mut pt = Vec::with_capacity(qc.len());
-    for (pamb_, qc_) in zip(Pamb, qc) {
-        pt.push(pamb_ + qc_);
-    }
-    return pt
+    assert_eq_len!(Pamb, qc);
+
+    izip!(Pamb, qc)
+    .map(|(Pamb, qc)| {
+        Pamb + qc
+    })
+    .collect()
 }
 
 pub fn tas_to_q(rho:  &[f64], vtas: &[f64]) -> Vec<f64> {
-    let mut q = Vec::with_capacity(vtas.len());
-    for (vtas_, rho_) in zip(vtas, rho) {
-        q.push(0.5*rho_*vtas_.powi(2));
-    }
-    return q
+    assert_eq_len!(rho, vtas);
+
+    izip!(rho, vtas)
+    .map(|(rho, vtas)|{
+        0.5*rho*vtas.powi(2)
+    })
+    .collect()
 }
 
 pub fn eas_to_q(veas: &[f64]) -> Vec<f64> {
-    let mut q = Vec::with_capacity(veas.len());
-    for veas_ in veas {
-        q.push(0.5*RHO0*veas_.powi(2));
-    }
-    return q
+    veas.iter().map(|veas| {
+        0.5*RHO0*veas.powi(2)
+    })
+    .collect()
 }
 
 pub fn mach_to_tt(Tamb: &[f64], mach: &[f64]) -> Vec<f64> {
-    let mut tt = Vec::with_capacity(mach.len());
-    for (Ta,M) in zip(Tamb, mach) {
+    assert_eq_len!(Tamb, mach);
+
+    izip!(Tamb, mach)
+    .map(|(Ta, M)| {
         let t_tt = (1.0 + ((GAMMA-1.0)/2.0)*M.powi(2)).powi(-1);
-        tt.push(Ta/t_tt);
-    }
-    return tt
+        Ta/t_tt
+    })
+    .collect()
 }
 
 pub fn mach_to_qc(Pamb: &[f64], mach: &[f64]) -> Vec<f64> {
-    let nP = Pamb.len();
-    let nM = mach.len();
-    assert!(nP == nM, "Pamb and Mach must have same length");
-    let mut qc: Vec<f64> = Vec::with_capacity(nM);
-    for (Pa, M) in zip(Pamb, mach) {
-        qc.push(
-            Pa * ( (1.0 + 0.2*M.powi(2)).powf(7.0/2.0) - 1.0 )
-        )
-    }
-    return qc
+    assert_eq_len!(Pamb, mach);
+    izip!(Pamb, mach)
+    .map(|(Pa, M)| {
+        Pa * ( (1.0 + 0.2*M.powi(2)).powf(7.0/2.0) - 1.0 )
+    })
+    .collect()
 }
 
 pub fn qc_to_cas(qc: &[f64]) -> Vec<f64> {
-    let mut cas: Vec<f64> = Vec::with_capacity(qc.len());
-    for qc_ in qc {
-        cas.push(A0 * (5.0*( (qc_/P0+1.0).powf(2.0/7.0) - 1.0 )).sqrt());
-    }
-    return cas
+    qc.iter().map(|qc| {
+        A0 * (5.0*( (qc/P0+1.0).powf(2.0/7.0) - 1.0 )).sqrt()
+    })
+    .collect()
 }
 
 pub fn tas_to_eas(rho:  &[f64], vtas: &[f64]) -> Vec<f64> {
-    assert!(rho.len() == vtas.len(), "Inputs must have same length");
-    let mut tas: Vec<f64> = Vec::with_capacity(vtas.len());
-    for (rho_, vtas_) in zip(rho, vtas) {
-        tas.push(vtas_*(rho_/RHO0).sqrt());
-    }
-    return tas
+    assert_eq_len!(rho, vtas);
+
+    izip!(rho, vtas)
+    .map(|(rho, vtas)| {
+        vtas*(rho/RHO0).sqrt()
+    })
+    .collect()
 }
 
 pub fn eas_to_tas(rho:  &[f64], veas: &[f64]) -> Vec<f64> {
-    assert!(rho.len() == veas.len(), "Inputs must have same length");
-    let mut eas: Vec<f64> = Vec::with_capacity(veas.len());
-    for (rho_, veas_) in zip(rho, veas) {
-        eas.push(veas_/(rho_/RHO0).sqrt());
-    }
-    return eas
+    assert_eq_len!(rho, veas);
+
+    izip!(rho, veas)
+    .map(|(rho, veas)| {
+        veas/(rho/RHO0).sqrt()
+    })
+    .collect()
 }
 
 pub fn tas_to_mach(vtas: &[f64], speed_of_sound: &[f64]) -> Vec<f64> {
-    assert!(speed_of_sound.len() == vtas.len(), "Inputs must have same length");
-
-    // 3 different loop structures for the same result?
-
-    // let mut mach: Vec<f64> = Vec::with_capacity(vtas.len());
-    // for (vtas_, a) in zip(vtas, speed_of_sound) {
-    //     mach.push(vtas_/a);
-    // }
-
-    // let mut mach = vec![0.0f64; vtas.len()];
-    // for ((&v, &a), m) in vtas.iter()
-    //     .zip(speed_of_sound.iter())
-    //     .zip(mach.iter_mut()) {
-    //         *m = v / a;
-    // }
-
-    let mach: Vec<f64> = vtas
-        .into_iter()
-        .zip(speed_of_sound)
-        .map(|( v,a)| v/a)
-        .collect();
-    
-    return mach
+    assert_eq_len!(vtas, speed_of_sound);
+    izip!(vtas, speed_of_sound)
+    .map(|(v, a)| {
+        v/a
+    })
+    .collect()
 }
 
 pub fn mach_to_tas(mach: &[f64], speed_of_sound: &[f64]) -> Vec<f64> {
-    assert!(speed_of_sound.len() == mach.len(), "Inputs must have same length");
-    let mut tas: Vec<f64> = Vec::with_capacity(mach.len());
-    for (mach, a) in zip(mach, speed_of_sound) {
-        tas.push(mach*a);
-    }
-    return tas
+    assert_eq_len!(mach, speed_of_sound);
+    
+    izip!(mach, speed_of_sound)
+    .map(|(m,a)| {
+        m*a
+    })
+    .collect()
 }
 
 pub fn re_per_L(rho: &[f64], vtas: &[f64], mu: &[f64]) -> Vec<f64> {
-    assert!(rho.len() == vtas.len() && rho.len() == mu.len(), "Inputs must have same length");
-    let mut re: Vec<f64> = Vec::with_capacity(vtas.len());
-    for ((rho_, vtas_), mu_) in zip(rho, vtas).zip(mu) {
-        re.push(rho_*vtas_/mu_);
-    }
-    return re
+    assert_eq_len!(rho, vtas, mu);
+
+    izip!(rho, vtas, mu)
+    .map(|(rho, vtas, mu)| {
+        rho*vtas/mu
+    })
+    .collect()
 }
