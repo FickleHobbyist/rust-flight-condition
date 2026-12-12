@@ -159,11 +159,35 @@ pub fn mach_to_qc(Pamb: &[f64], mach: &[f64]) -> Vec<f64> {
     .collect()
 }
 
+pub fn qc_to_mach(qc: &[f64], Pamb: &[f64]) -> Vec<f64> {
+    assert_eq_len!(qc, Pamb);
+
+    izip!(qc, Pamb)
+    .map(|(qc, Pamb)| {
+        (5.0*( (qc/Pamb+1.0).powf(2.0/7.0) - 1.0 )).sqrt()
+    })
+    .collect()
+}
+
 pub fn qc_to_cas(qc: &[f64]) -> Vec<f64> {
     qc.iter().map(|qc| {
         A0 * (5.0*( (qc/P0+1.0).powf(2.0/7.0) - 1.0 )).sqrt()
     })
     .collect()
+}
+
+pub fn cas_to_qc(vcas: &[f64]) -> Vec<f64> {
+    vcas.iter().map(|vcas| {
+        P0 * ( (1.0 + ((GAMMA-1.0)/(2.0*GAMMA))*(RHO0/P0)*vcas.powi(2)).powf(GAMMA/(GAMMA-1.0)) - 1.0)
+    })
+    .collect()
+}
+
+pub fn cas_to_tas(vcas: &[f64]) -> Vec<f64> {
+    let qc_tgt = cas_to_qc(vcas);
+    // iterative loop to compute tas that produces qc_tgt
+
+    todo!()
 }
 
 pub fn tas_to_eas(rho:  &[f64], vtas: &[f64]) -> Vec<f64> {
@@ -174,6 +198,13 @@ pub fn tas_to_eas(rho:  &[f64], vtas: &[f64]) -> Vec<f64> {
         vtas*(rho/RHO0).sqrt()
     })
     .collect()
+}
+
+pub fn tas_to_qc(vtas: &[f64], rho: &[f64], Pamb: &[f64]) -> Vec<f64> {
+    assert_eq_len!(vtas, rho, Pamb);
+    
+
+    todo!()
 }
 
 pub fn eas_to_tas(rho:  &[f64], veas: &[f64]) -> Vec<f64> {
