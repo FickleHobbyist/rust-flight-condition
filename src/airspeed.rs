@@ -73,8 +73,9 @@ impl Speed {
     pub fn set_CAS(self: &mut Self, atmos: &Atmos, val: &[f64]) {
         todo!()
     }
-    pub fn set_EAS(self: &mut Self, atmos: &Atmos, val: &[f64]) {
-        todo!()
+    pub fn set_EAS(self: &mut Self, atmos: &Atmos, veas: &[f64]) {
+        let vtas = eas_to_tas(&atmos.rho, veas);
+        self.set_TAS(atmos, vtas.as_slice());
     }
     pub fn set_TAS(self: &mut Self, atmos: &Atmos, vtas: &[f64]) {
         // Extract necessary fields from atmos
@@ -106,8 +107,8 @@ impl Speed {
         self.Re_L = re_per_L(rho, vtas, mu);
 
     }
-    pub fn set_Mach(self: &mut Self, atmos: &Atmos, val: &[f64]) {
-        todo!()
+    pub fn set_Mach(self: &mut Self, atmos: &Atmos, mach: &[f64]) {
+        self.set_TAS(atmos, mach_to_tas(mach, &atmos.a).as_slice());
     }
 }
 
