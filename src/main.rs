@@ -1,4 +1,7 @@
 #![allow(non_snake_case)]
+#![allow(unused)]
+#![allow(clippy::upper_case_acronyms)]
+#![allow(clippy::needless_return)]
 use crate::flight_condition::*;
 use crate::position::*;
 
@@ -7,6 +10,7 @@ mod position;
 mod atmos;
 mod airspeed;
 mod flight_condition;
+mod utils;
 
 // mod chat;
 fn main() {
