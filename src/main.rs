@@ -2,6 +2,8 @@
 #![allow(unused)]
 #![allow(clippy::upper_case_acronyms)]
 #![allow(clippy::needless_return)]
+use std::vec;
+
 use crate::flight_condition::*;
 use crate::position::*;
 
@@ -33,29 +35,30 @@ fn main() {
     // println!("FlightCondition looks like this:\n{fc:?}");
 
     let h = [
-        -300.0,
+        // -300.0,
         0.0,
         5000.0, 
         10000.0,
         12000.0,
-        73000.0, 
-        85000.0,
+        // 73000.0, 
+        // 85000.0,
     ];
 
-    let vtas = [
-        100.0; 7
-    ];
+    // let vtas = [
+    //     100.0; 7
+    // ];
 
-    let dT_ISA = [
-        5.0; 7
-    ];
+    let vcas = vec![100.0; h.len()];
 
-    fc.set_altitude(&h, AltitudeType::Geopotential, Some(&dT_ISA));
-    fc.set_TAS(&vtas);
+    let dT_ISA = vec![0.0; h.len()];
 
-    println!("atmos looks like this:\n{}", fc.Atmos);
+    fc.set_altitude(&h, AltitudeType::Geometric, Some(&dT_ISA));
+    fc.set_CAS(&vcas);
 
-    println!("speed looks like this:\n{}", fc.Speed);
+    println!("Altitude:\n{}", fc.Position.Altitude);
+    println!("Atmosphere:\n{}", fc.Atmos);
+
+    println!("Speed:\n{}", fc.Speed);
 
     // println!("h={h:?}");
     // println!("atmos looks like this:\n{atmos}");
