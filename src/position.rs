@@ -1,6 +1,8 @@
 // TODO
 // Compute various altitude types from geopotential and atmospheric properties
 
+use std::fmt;
+
 use crate::atmos::*;
 use crate::constants::*;
 
@@ -44,6 +46,15 @@ impl Default for Altitude {
             Density: Default::default(),
             Ground: vec![f64::NEG_INFINITY],
         }
+    }
+}
+impl fmt::Display for Altitude {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        writeln!(f, "Geopotential: {:?}", self.Geopotential).ok();
+        writeln!(f, "Geometric: {:?}", self.Geometric).ok();
+        writeln!(f, "Pressure: {:?}", self.Pressure).ok();
+        writeln!(f, "Density: {:?}", self.Density).ok();
+        writeln!(f, "Ground: {:?}", self.Ground)
     }
 }
 impl Altitude {
