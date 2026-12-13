@@ -70,8 +70,9 @@ impl Speed {
     pub fn set_IAS(self: &mut Self, atmos: &Atmos, val: &[f64]) {
         todo!()
     }
-    pub fn set_CAS(self: &mut Self, atmos: &Atmos, val: &[f64]) {
-        todo!()
+    pub fn set_CAS(self: &mut Self, atmos: &Atmos, vcas: &[f64]) {
+        let vtas = cas_to_tas(vcas, &atmos.Pamb, &atmos.rho);
+        self.set_TAS(atmos, vtas.as_slice());
     }
     pub fn set_EAS(self: &mut Self, atmos: &Atmos, veas: &[f64]) {
         let vtas = eas_to_tas(&atmos.rho, veas);
@@ -122,6 +123,23 @@ pub fn qc_to_pt(Pamb: &[f64], qc: &[f64]) -> Vec<f64> {
     .collect()
 }
 
+pub fn qc_to_mach(qc: &[f64], Pamb: &[f64]) -> Vec<f64> {
+    assert_eq_len!(qc, Pamb);
+
+    izip!(qc, Pamb)
+    .map(|(qc, Pamb)| {
+        (5.0*( (qc/Pamb+1.0).powf(2.0/7.0) - 1.0 )).sqrt()
+    })
+    .collect()
+}
+
+pub fn qc_to_cas(qc: &[f64]) -> Vec<f64> {
+    qc.iter().map(|qc| {
+        A0 * (5.0*( (qc/P0+1.0).powf(2.0/7.0) - 1.0 )).sqrt()
+    })
+    .collect()
+}
+
 pub fn tas_to_q(rho:  &[f64], vtas: &[f64]) -> Vec<f64> {
     assert_eq_len!(rho, vtas);
 
@@ -132,9 +150,48 @@ pub fn tas_to_q(rho:  &[f64], vtas: &[f64]) -> Vec<f64> {
     .collect()
 }
 
+pub fn tas_to_qc(vtas: &[f64], rho: &[f64], Pamb: &[f64]) -> Vec<f64> {
+    assert_eq_len!(vtas, rho, Pamb);
+    
+    izip!(vtas,rho,Pamb)
+    .map(|(vtas,rho,Pamb)| {
+        Pamb * ( (1.0 + ((GAMMA-1.0)/(2.0*GAMMA))*(rho/Pamb)*vtas.powi(2)).powf(GAMMA/(GAMMA-1.0)) - 1.0)
+    })
+    .collect()
+}
+
+pub fn tas_to_mach(vtas: &[f64], speed_of_sound: &[f64]) -> Vec<f64> {
+    assert_eq_len!(vtas, speed_of_sound);
+    izip!(vtas, speed_of_sound)
+    .map(|(v, a)| {
+        v/a
+    })
+    .collect()
+}
+
+pub fn tas_to_eas(rho:  &[f64], vtas: &[f64]) -> Vec<f64> {
+    assert_eq_len!(rho, vtas);
+
+    izip!(rho, vtas)
+    .map(|(rho, vtas)| {
+        vtas*(rho/RHO0).sqrt()
+    })
+    .collect()
+}
+
 pub fn eas_to_q(veas: &[f64]) -> Vec<f64> {
     veas.iter().map(|veas| {
         0.5*RHO0*veas.powi(2)
+    })
+    .collect()
+}
+
+pub fn eas_to_tas(rho:  &[f64], veas: &[f64]) -> Vec<f64> {
+    assert_eq_len!(rho, veas);
+
+    izip!(rho, veas)
+    .map(|(rho, veas)| {
+        veas/(rho/RHO0).sqrt()
     })
     .collect()
 }
@@ -159,19 +216,12 @@ pub fn mach_to_qc(Pamb: &[f64], mach: &[f64]) -> Vec<f64> {
     .collect()
 }
 
-pub fn qc_to_mach(qc: &[f64], Pamb: &[f64]) -> Vec<f64> {
-    assert_eq_len!(qc, Pamb);
-
-    izip!(qc, Pamb)
-    .map(|(qc, Pamb)| {
-        (5.0*( (qc/Pamb+1.0).powf(2.0/7.0) - 1.0 )).sqrt()
-    })
-    .collect()
-}
-
-pub fn qc_to_cas(qc: &[f64]) -> Vec<f64> {
-    qc.iter().map(|qc| {
-        A0 * (5.0*( (qc/P0+1.0).powf(2.0/7.0) - 1.0 )).sqrt()
+pub fn mach_to_tas(mach: &[f64], speed_of_sound: &[f64]) -> Vec<f64> {
+    assert_eq_len!(mach, speed_of_sound);
+    
+    izip!(mach, speed_of_sound)
+    .map(|(m,a)| {
+        m*a
     })
     .collect()
 }
@@ -183,57 +233,43 @@ pub fn cas_to_qc(vcas: &[f64]) -> Vec<f64> {
     .collect()
 }
 
-pub fn cas_to_tas(vcas: &[f64]) -> Vec<f64> {
+pub fn cas_to_tas(vcas: &[f64], Pamb: &[f64], rho: &[f64]) -> Vec<f64> {
     let qc_tgt = cas_to_qc(vcas);
     // iterative loop to compute tas that produces qc_tgt
 
-    todo!()
-}
+    //
+    let tas_to_qc_ = |vtas: &f64, Pamb: &f64, rho: &f64| 
+        Pamb * ( (1.0 + ((GAMMA-1.0)/(2.0*GAMMA))*(rho/Pamb)*vtas.powi(2)).powf(GAMMA/(GAMMA-1.0)) - 1.0);
 
-pub fn tas_to_eas(rho:  &[f64], vtas: &[f64]) -> Vec<f64> {
-    assert_eq_len!(rho, vtas);
+    // Derivative for step calculation, newton-rapheson method
+    let d_qc_d_vtas = |vtas: &f64, Pamb: &f64, rho: &f64|
+         rho*vtas*((0.5*(GAMMA - 1.0)*rho*vtas.powi(2))/(GAMMA*Pamb) + 1.0).powf(GAMMA/(GAMMA-1.0)-1.0);
 
-    izip!(rho, vtas)
-    .map(|(rho, vtas)| {
-        vtas*(rho/RHO0).sqrt()
-    })
-    .collect()
-}
+    let mut vtas = vcas.to_vec(); // initial guess, exact solution at sea level standard conditions
+    let mut err = vec![f64::INFINITY; vcas.len()];
+    let mut step = vec![0.0; vcas.len()];
+    let tol = 1.0e-6;
+    let mut i = 0;
+    while err.iter().any(|x| x.abs() > tol) {
+        // mask values to operate on (those with err above tol)
+        for (vtas, Pamb, rho, qc_tgt, err, step) in izip!(&mut vtas, Pamb, rho, &qc_tgt, &mut err, &mut step) {
+            if err.abs() > tol {
+                let vtas_cur = vtas.to_owned();
+                let qc = tas_to_qc_(&vtas_cur, Pamb, rho);
+                *err = (qc_tgt - qc);
+                *step = *err / d_qc_d_vtas(&vtas_cur, Pamb, rho);
+                *vtas += *step;
+            }
+        }
+        let max_err = err.iter().map(|x: &f64| x.abs()).max_by(|a, b| a.total_cmp(b)).unwrap();
+        println!("iter {i:03}, max err: {:?} Pa", max_err);
+        println!("\tvtas_cur:  {vtas:?}");
+        println!("\tqc err:    {err:?}");
+        println!("\tvtas step: {step:?}");
+        i += 1;
+    }
 
-pub fn tas_to_qc(vtas: &[f64], rho: &[f64], Pamb: &[f64]) -> Vec<f64> {
-    assert_eq_len!(vtas, rho, Pamb);
-    
-
-    todo!()
-}
-
-pub fn eas_to_tas(rho:  &[f64], veas: &[f64]) -> Vec<f64> {
-    assert_eq_len!(rho, veas);
-
-    izip!(rho, veas)
-    .map(|(rho, veas)| {
-        veas/(rho/RHO0).sqrt()
-    })
-    .collect()
-}
-
-pub fn tas_to_mach(vtas: &[f64], speed_of_sound: &[f64]) -> Vec<f64> {
-    assert_eq_len!(vtas, speed_of_sound);
-    izip!(vtas, speed_of_sound)
-    .map(|(v, a)| {
-        v/a
-    })
-    .collect()
-}
-
-pub fn mach_to_tas(mach: &[f64], speed_of_sound: &[f64]) -> Vec<f64> {
-    assert_eq_len!(mach, speed_of_sound);
-    
-    izip!(mach, speed_of_sound)
-    .map(|(m,a)| {
-        m*a
-    })
-    .collect()
+    vtas
 }
 
 pub fn re_per_L(rho: &[f64], vtas: &[f64], mu: &[f64]) -> Vec<f64> {
