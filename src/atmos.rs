@@ -77,7 +77,7 @@ impl Atmos {
             // apply this temperature offset to base layer temperatures
             let tb: f64 = TAMB_BASE[i_base]+dT;
 
-            println!("h: {h}, i_base: {i_base}, h_base: {hb}, t_lapse: {t_lapse}, p_base: {pb}, t_base: {tb}");
+            // println!("h: {h}, i_base: {i_base}, h_base: {hb}, t_lapse: {t_lapse}, p_base: {pb}, t_base: {tb}");
 
             let Tamb: f64 = tb +  t_lapse * dh;
 
