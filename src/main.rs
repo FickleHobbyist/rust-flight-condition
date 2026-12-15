@@ -32,30 +32,9 @@ fn main() {
         .collect();
 
     for _ in 1..=n {
-        // let _atmos = atmos::Atmos::new(&h);
-        // println!("{:?}", atmos::H_BASE);
-
         let mut fc = FlightCondition::new();
-        // println!("FlightCondition looks like this:\n{fc:?}");
-
-        // let h = [
-        //     // -300.0,
-        //     0.0,
-        //     5000.0,
-        //     10000.0,
-        //     12000.0,
-        //     // 73000.0,
-        //     // 85000.0,
-        // ];
-
-        // let vtas = [
-        //     100.0; 7
-        // ];
-
-        let vcas = vec![100.0; h.len()];
-
+        let vcas = vec![300.0; h.len()];
         let dT_ISA = vec![0.0; h.len()];
-
         fc.set_altitude(&h, AltitudeType::Geometric, Some(&dT_ISA));
         fc.set_CAS(&vcas);
     }
@@ -63,9 +42,35 @@ fn main() {
     println!("Time elapsed: {:?}", dur);
     println!("Avg exec time: {:?}", dur / n);
 
-    // println!("Altitude:\n{}", fc.Position.Altitude);
-    // println!("Atmosphere:\n{}", fc.Atmos);
-    // println!("Speed:\n{}", fc.Speed);
+    // Print the flight condition submodels
+
+    let mut fc = FlightCondition::new();
+
+    let h = [
+        // -300.0,
+        0.0,
+        1000.0,
+        2000.0,
+        3000.0,
+        4000.0,
+        5000.0,
+        // 10000.0,
+        // 12000.0,
+        // 73000.0,
+        // 85000.0,
+    ];
+    
+    let vcas = vec![300.0; h.len()];
+
+    let dT_ISA = vec![0.0; h.len()];
+
+    fc.set_altitude(&h, AltitudeType::Geometric, Some(&dT_ISA));
+    fc.set_CAS(&vcas);
+
+
+    println!("Altitude:\n{}", fc.Position.Altitude);
+    println!("Atmosphere:\n{}", fc.Atmos);
+    println!("Speed:\n{}", fc.Speed);
 
     // println!("h={h:?}");
     // println!("atmos looks like this:\n{atmos}");

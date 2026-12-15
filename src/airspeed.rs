@@ -71,10 +71,12 @@ impl Speed {
         todo!()
     }
     pub fn set_CAS(self: &mut Self, atmos: &Atmos, vcas: &[f64]) {
-        let vtas = cas_to_tas(vcas, &atmos.Pamb, &atmos.rho);
+        // TODO: Update more explicitly instead of calling set_TAS which converts back to CAS and generates error.
+        let vtas = cas_to_tas(vcas, &atmos.Pamb, &atmos.rho, &atmos.a);
         self.set_TAS(atmos, vtas.as_slice());
     }
     pub fn set_EAS(self: &mut Self, atmos: &Atmos, veas: &[f64]) {
+        // TODO: Update more explicitly instead of calling set_TAS which converts back to EAS and generates error.
         let vtas = eas_to_tas(&atmos.rho, veas);
         self.set_TAS(atmos, vtas.as_slice());
     }
@@ -94,7 +96,7 @@ impl Speed {
         // Update q
         self.q = tas_to_q(rho, vtas);
         // Update qc
-        self.qc = mach_to_qc(&self.Mach, Pamb, a);
+        self.qc = tas_to_qc(vtas, rho, Pamb, a);
         // Update CAS
         self.Vcas = qc_to_cas(&self.qc);
         // Update IAS
@@ -114,6 +116,7 @@ impl Speed {
 }
 
 pub fn qc_to_pt(Pamb: &[f64], qc: &[f64]) -> Vec<f64> {
+    // TODO: Update for subsonic/supersonic discrepancy
     assert_eq_len!(Pamb, qc);
 
     izip!(Pamb, qc)
@@ -124,6 +127,7 @@ pub fn qc_to_pt(Pamb: &[f64], qc: &[f64]) -> Vec<f64> {
 }
 
 pub fn qc_to_mach(qc: &[f64], Pamb: &[f64]) -> Vec<f64> {
+    // TODO: Update for subsonic/supersonic discrepancy
     assert_eq_len!(qc, Pamb);
 
     izip!(qc, Pamb)
@@ -134,6 +138,7 @@ pub fn qc_to_mach(qc: &[f64], Pamb: &[f64]) -> Vec<f64> {
 }
 
 pub fn qc_to_cas(qc: &[f64]) -> Vec<f64> {
+    // TODO: Update for subsonic/supersonic discrepancy
     qc.iter().map(|qc| {
         A0 * (5.0*( (qc/P0+1.0).powf((GAMMA-1.0)/GAMMA) - 1.0 )).sqrt()
     })
@@ -150,19 +155,24 @@ pub fn tas_to_q(rho:  &[f64], vtas: &[f64]) -> Vec<f64> {
     .collect()
 }
 
-pub fn tas_to_qc(vtas: &[f64], rho: &[f64], Pamb: &[f64]) -> Vec<f64> {
+pub fn tas_to_qc(vtas: &[f64], rho: &[f64], Pamb: &[f64], a: &[f64]) -> Vec<f64> {
     assert_eq_len!(vtas, rho, Pamb);
     
-    izip!(vtas,rho,Pamb)
-    .map(|(vtas,rho,Pamb)| {
-        Pamb * ( (1.0 + ((GAMMA-1.0)/(2.0*GAMMA))*(rho/Pamb)*vtas.powi(2)).powf(GAMMA/(GAMMA-1.0)) - 1.0)
+    izip!(vtas,rho,Pamb,a)
+    .map(|(vtas,rho,Pamb,a)| {
+        if vtas < a {
+            tas_to_qc_subsonic(vtas, Pamb, rho)
+        } else {
+            tas_to_qc_supersonic(vtas, Pamb, rho, a)
+        }
     })
     .collect()
 }
 
-pub fn tas_to_mach(vtas: &[f64], speed_of_sound: &[f64]) -> Vec<f64> {
-    assert_eq_len!(vtas, speed_of_sound);
-    izip!(vtas, speed_of_sound)
+pub fn tas_to_mach(vtas: &[f64], a: &[f64]) -> Vec<f64> {
+    // TODO: Update for subsonic/supersonic discrepancy
+    assert_eq_len!(vtas, a);
+    izip!(vtas, a)
     .map(|(v, a)| {
         v/a
     })
@@ -207,9 +217,9 @@ pub fn mach_to_tt(Tamb: &[f64], mach: &[f64]) -> Vec<f64> {
     .collect()
 }
 
-pub fn mach_to_qc(mach: &[f64], Pamb: &[f64], speed_of_sound: &[f64]) -> Vec<f64> {
-    assert_eq_len!(mach, Pamb, speed_of_sound);
-    izip!(mach, Pamb, speed_of_sound)
+pub fn mach_to_qc(mach: &[f64], Pamb: &[f64], a: &[f64]) -> Vec<f64> {
+    assert_eq_len!(mach, Pamb, a);
+    izip!(mach, Pamb, a)
     .map(|(M, Pa, a)| {
         if M < a {
             Pa * ( (1.0 + ((GAMMA-1.0)/2.0)*M.powi(2)).powf(GAMMA/(GAMMA-1.0)) - 1.0 )
@@ -226,10 +236,10 @@ pub fn mach_to_qc(mach: &[f64], Pamb: &[f64], speed_of_sound: &[f64]) -> Vec<f64
     .collect()
 }
 
-pub fn mach_to_tas(mach: &[f64], speed_of_sound: &[f64]) -> Vec<f64> {
-    assert_eq_len!(mach, speed_of_sound);
+pub fn mach_to_tas(mach: &[f64], a: &[f64]) -> Vec<f64> {
+    assert_eq_len!(mach, a);
     
-    izip!(mach, speed_of_sound)
+    izip!(mach, a)
     .map(|(m,a)| {
         m*a
     })
@@ -238,23 +248,17 @@ pub fn mach_to_tas(mach: &[f64], speed_of_sound: &[f64]) -> Vec<f64> {
 
 pub fn cas_to_qc(vcas: &[f64]) -> Vec<f64> {
     vcas.iter().map(|vcas| {
-        P0 * ( (1.0 + ((GAMMA-1.0)/(2.0*GAMMA))*(RHO0/P0)*vcas.powi(2)).powf(GAMMA/(GAMMA-1.0)) - 1.0)
+        if vcas < &A0 {
+            cas_to_qc_subsonic(vcas)
+        } else {
+            cas_to_qc_supersonic(vcas)
+        }
     })
     .collect()
 }
 
-pub fn cas_to_tas(vcas: &[f64], Pamb: &[f64], rho: &[f64]) -> Vec<f64> {
+pub fn cas_to_tas(vcas: &[f64], Pamb: &[f64], rho: &[f64], a: &[f64]) -> Vec<f64> {
     let qc_tgt = cas_to_qc(vcas);
-    // iterative loop to compute tas that produces qc_tgt
-
-    //
-    let tas_to_qc_ = |vtas: &f64, Pamb: &f64, rho: &f64| 
-        Pamb * ( (1.0 + ((GAMMA-1.0)/(2.0*GAMMA))*(rho/Pamb)*vtas.powi(2)).powf(GAMMA/(GAMMA-1.0)) - 1.0);
-
-    // Derivative for step calculation, newton-rapheson method
-    let d_qc_d_vtas = |vtas: &f64, Pamb: &f64, rho: &f64|
-         rho*vtas*((0.5*rho*vtas.powi(2)*(GAMMA - 1.0))/(GAMMA*Pamb) + 1.0).powf(GAMMA/(GAMMA-1.0)-1.0);
-
     let mut vtas = vcas.to_vec(); // initial guess, exact solution at sea level standard conditions
     let mut err = vec![f64::INFINITY; vcas.len()];
     let mut step = vec![0.0; vcas.len()];
@@ -262,12 +266,20 @@ pub fn cas_to_tas(vcas: &[f64], Pamb: &[f64], rho: &[f64]) -> Vec<f64> {
     let mut i = 0;
     while err.iter().any(|x| x.abs() > tol) {
         // mask values to operate on (those with err above tol)
-        for (vtas, Pamb, rho, qc_tgt, err, step) in izip!(&mut vtas, Pamb, rho, &qc_tgt, &mut err, &mut step) {
+        for (vtas, Pamb, rho, a, qc_tgt, err, step) in izip!(&mut vtas, Pamb, rho, a, &qc_tgt, &mut err, &mut step) {
             if err.abs() > tol {
                 let vtas_cur = vtas.to_owned();
-                let qc = tas_to_qc_(&vtas_cur, Pamb, rho);
+                let qc;
+                let d_qc_d_v;
+                if &vtas_cur < a {
+                    qc = tas_to_qc_subsonic(&vtas_cur, Pamb, rho);
+                    d_qc_d_v = d_qc_d_vtas_subsonic(&vtas_cur, Pamb, rho);
+                } else {
+                    qc = tas_to_qc_supersonic(&vtas_cur, Pamb, rho, a);
+                    d_qc_d_v = d_qc_d_vtas_supersonic(&vtas_cur, Pamb, rho, a);
+                }
                 *err = (qc_tgt - qc);
-                *step = *err / d_qc_d_vtas(&vtas_cur, Pamb, rho);
+                *step = *err / d_qc_d_v;
                 *vtas += *step;
             }
         }
@@ -292,8 +304,39 @@ pub fn re_per_L(rho: &[f64], vtas: &[f64], mu: &[f64]) -> Vec<f64> {
     .collect()
 }
 
-/// Computes partial derivative of impact pressure with respect to true airspeed for the supersonic case.
-pub fn d_qc_d_vtas_supersonic(vtas: f64, Pamb: f64, rho: f64, a: f64) -> f64 {
+
+/// Computes impact pressure from calibrated airspeed (subsonic) for scalar values of CAS, Pamb, and rho
+pub fn cas_to_qc_subsonic(vcas: &f64) -> f64 {
+    P0 * ( (1.0 + ((GAMMA-1.0)/(2.0*GAMMA))*(RHO0/P0)*vcas.powi(2)).powf(GAMMA/(GAMMA-1.0)) - 1.0)
+}
+/// Computes impact pressure from calibrated airspeed (supersonic) for scalar values of CAS, Pamb, and rho
+pub fn cas_to_qc_supersonic(vcas: &f64) -> f64 {
+    ((1.0 + GAMMA)/2.0) * (vcas/A0).powi(2) * P0 * (
+        (GAMMA+1.0).powi(2) /
+        (4.0*GAMMA - 2.0*(GAMMA-1.0)*(A0/vcas).powi(2))
+    ).powf(1.0/(GAMMA-1.0))
+    - P0
+}
+
+/// Computes impact pressure from true airspeed (subsonic) for scalar values of TAS, Pamb, and rho
+pub fn tas_to_qc_subsonic(vtas: &f64, Pamb: &f64, rho: &f64) -> f64 {
+    Pamb * ( (1.0 + ((GAMMA-1.0)/(2.0*GAMMA))*(rho/Pamb)*vtas.powi(2)).powf(GAMMA/(GAMMA-1.0)) - 1.0)
+}
+/// Computes impact pressure from true airspeed (supersonic) for scalar values of TAS, Pamb, and rho
+pub fn tas_to_qc_supersonic(vtas: &f64, Pamb: &f64, rho: &f64, a: &f64) -> f64 {
+    ((1.0 + GAMMA)/2.0) * (vtas/a).powi(2) * Pamb * (
+        (GAMMA+1.0).powi(2) /
+        (4.0*GAMMA - 2.0*(GAMMA-1.0)*(a/vtas).powi(2))
+    ).powf(1.0/(GAMMA-1.0))
+    - Pamb
+}
+
+/// Computes partial derivative of impact pressure with respect to true airspeed for the supersonic case, V >= a
+pub fn d_qc_d_vtas_supersonic(vtas: &f64, Pamb: &f64, rho: &f64, a: &f64) -> f64 {
     (vtas*Pamb*(GAMMA+1.0).powf(2.0/(GAMMA-1.0)+1.0))/(a.powi(2)*(4.0*GAMMA-(2.0*a.powi(2)*(GAMMA-1.0))/vtas.powi(2)).powf(1.0/(GAMMA-1.0)))-
     (2.0*Pamb*(GAMMA+1.0).powf(2.0/(GAMMA-1.0)+1.0)*(4.0*GAMMA-(2.0*a.powi(2)*(GAMMA-1.0))/vtas.powi(2)).powf(-(1.0/(GAMMA-1.0))-1.0))/vtas
+}
+/// Computes partial derivative of impact pressure with respect to true airspeed for the supersonic case. V < a
+pub fn d_qc_d_vtas_subsonic(vtas: &f64, Pamb: &f64, rho: &f64) -> f64 {
+    rho*vtas*((0.5*rho*vtas.powi(2)*(GAMMA - 1.0))/(GAMMA*Pamb) + 1.0).powf(GAMMA/(GAMMA-1.0)-1.0)
 }
