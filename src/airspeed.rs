@@ -116,7 +116,6 @@ impl Speed {
 }
 
 pub fn qc_to_pt(Pamb: &[f64], qc: &[f64]) -> Vec<f64> {
-    // TODO: Update for subsonic/supersonic discrepancy
     assert_eq_len!(Pamb, qc);
 
     izip!(Pamb, qc)
@@ -127,12 +126,26 @@ pub fn qc_to_pt(Pamb: &[f64], qc: &[f64]) -> Vec<f64> {
 }
 
 pub fn qc_to_mach(qc: &[f64], Pamb: &[f64]) -> Vec<f64> {
-    // TODO: Update for subsonic/supersonic discrepancy
     assert_eq_len!(qc, Pamb);
 
     izip!(qc, Pamb)
     .map(|(qc, Pamb)| {
-        (5.0*( (qc/Pamb+1.0).powf((GAMMA-1.0)/GAMMA) - 1.0 )).sqrt()
+        let mut M = (5.0*( (qc/Pamb+1.0).powf((GAMMA-1.0)/GAMMA) - 1.0 )).sqrt();
+        if M >= 1.0 {
+            // fixed point iteration to converge on Mach
+            let mut dM = f64::INFINITY;
+            // let mut i = 0;
+            while dM.abs() > 1e-4 {
+                // Eq. 3.26, NASA Ref Pub 1046 solved for M
+                let M_next = (( (2.0*qc+2.0*Pamb)*((4.0*M.powi(2)-2.0)*GAMMA+2.0).powf(1.0/(GAMMA-1.0)) ) /
+                    (Pamb*(GAMMA+1.0).powf((GAMMA+1.0)/(GAMMA-1.0)))).powf((GAMMA-1.0)/(2.0*GAMMA));
+                dM = M_next - M;
+                // println!("qc_to_mach:: i: {i}, M: {M}, M_next: {M_next}, dM: {dM}");
+                // i += 1;
+                M = M_next;
+            }
+        }
+        M
     })
     .collect()
 }
