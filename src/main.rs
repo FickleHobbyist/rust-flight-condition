@@ -5,8 +5,10 @@
 use std::time::Instant;
 use std::vec;
 
+use crate::airspeed::qc_to_mach;
 use crate::flight_condition::*;
 use crate::position::*;
+use itertools::izip;
 use rand::prelude::*;
 
 mod airspeed;
@@ -71,6 +73,11 @@ fn main() {
     println!("Altitude:\n{}", fc.Position.Altitude);
     println!("Atmosphere:\n{}", fc.Atmos);
     println!("Speed:\n{}", fc.Speed);
+
+    let M_from_qc = airspeed::qc_to_mach(&fc.Speed.qc, &fc.Atmos.Pamb);
+    println!("M from qc: {:?}", M_from_qc);
+    let dM: Vec<f64> = izip!(fc.Speed.Mach, M_from_qc).map(|(M1, M2)| M1-M2).collect();
+    println!("M from qc error: {:?}", dM);
 
     // println!("h={h:?}");
     // println!("atmos looks like this:\n{atmos}");
