@@ -16,17 +16,17 @@ pub enum SpeedType {
 
 #[derive(Debug)]
 pub struct Speed {
-    speed_type: SpeedType,
-    Vtas:   Vec<f64>, // true airspeed, m/s
-    Vias:   Vec<f64>, // indicated airspeed, m/s
-    Vcas:   Vec<f64>, // calibrated airspeed, m/s
-    Veas:   Vec<f64>, // equivalent airspeed, m/s
-    Mach:   Vec<f64>, // Mach number
-    Pt:     Vec<f64>, // total pressure
-    Tt:     Vec<f64>, // total temperature
-    q:      Vec<f64>, // dynamic pressure
-    qc:     Vec<f64>, // compressible dynamic pressure
-    Re_L:   Vec<f64>, // Reynolds number per foot, 1/ft
+    pub speed_type: SpeedType,
+    pub Vtas:   Vec<f64>, // true airspeed, m/s
+    pub Vias:   Vec<f64>, // indicated airspeed, m/s
+    pub Vcas:   Vec<f64>, // calibrated airspeed, m/s
+    pub Veas:   Vec<f64>, // equivalent airspeed, m/s
+    pub Mach:   Vec<f64>, // Mach number
+    pub Pt:     Vec<f64>, // total pressure
+    pub Tt:     Vec<f64>, // total temperature
+    pub q:      Vec<f64>, // dynamic pressure
+    pub qc:     Vec<f64>, // compressible dynamic pressure
+    pub Re_L:   Vec<f64>, // Reynolds number per foot, 1/ft
 }
 impl Default for Speed {
     fn default() -> Self {
