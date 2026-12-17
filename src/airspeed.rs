@@ -151,21 +151,22 @@ pub fn qc_to_mach(qc: &[f64], Pamb: &[f64]) -> Vec<f64> {
 }
 
 pub fn qc_to_cas(qc: &[f64]) -> Vec<f64> {
-    // implementation via https://en.wikipedia.org/wiki/Calibrated_airspeed#Calculation_from_impact_pressure
     qc.iter().map(|qc| {
         let mut vcas = A0 * (5.0*( (qc/P0+1.0).powf((GAMMA-1.0)/GAMMA) - 1.0 )).sqrt();
         if vcas >= A0 {
-            let mut dV = f64::INFINITY;
-            // let mut i = 0;
-            while dV.abs() > 1e-3 {
-                let v_next = A0*(
-                    (qc/P0 + 1.0) * (7.0*(vcas/A0).powi(2) - 1.0).powf(2.5) /
-                    (6.0_f64.powf(2.5)*1.2_f64.powf(3.5))
-                ).powf(1.0/7.0);
-                dV = v_next - vcas;
-                // println!("qc_to_cas:: i: {i}, vcas: {vcas}, v_next: {v_next}, dV: {dV}");
-                // i += 1;
-                vcas = v_next;
+            let mut err = f64::INFINITY;
+            let mut step = 0.0;
+            let mut vcas_cur = vcas.to_owned();
+            let mut qc_cur;
+            let mut d_qc_d_v;
+            let mut i = 0;
+            while err.abs() > 1e-3 {
+                qc_cur = cas_to_qc_supersonic(&vcas);
+                d_qc_d_v = d_qc_d_vcas_supersonic(&vcas);
+                err = qc - qc_cur;
+                step = err / d_qc_d_v;
+                vcas += step;
+                i += 1;
             }
         }
         vcas
@@ -311,10 +312,6 @@ pub fn cas_to_tas(vcas: &[f64], Pamb: &[f64], rho: &[f64], a: &[f64]) -> Vec<f64
             }
         }
         let max_err = err.iter().map(|x: &f64| x.abs()).max_by(|a, b| a.total_cmp(b)).unwrap();
-        // println!("iter {i:03}, max err: {:?} Pa", max_err);
-        // println!("\tvtas_cur:  {vtas:?}");
-        // println!("\tqc err:    {err:?}");
-        // println!("\tvtas step: {step:?}");
         i += 1;
     }
 
@@ -343,6 +340,11 @@ pub fn cas_to_qc_supersonic(vcas: &f64) -> f64 {
         (4.0*GAMMA - 2.0*(GAMMA-1.0)*(A0/vcas).powi(2))
     ).powf(1.0/(GAMMA-1.0))
     - P0
+}
+
+pub fn d_qc_d_vcas_supersonic(vcas: &f64) -> f64 {
+    (vcas*P0*(GAMMA+1.0).powf(2.0/(GAMMA-1.0)+1.0))/(A0.powi(2)*(4.0*GAMMA-(2.0*A0.powi(2)*(GAMMA-1.0))/vcas.powi(2)).powf(1.0/(GAMMA-1.0)))-
+    (2.0*P0*(GAMMA+1.0).powf(2.0/(GAMMA-1.0)+1.0)*(4.0*GAMMA-(2.0*A0.powi(2)*(GAMMA-1.0))/vcas.powi(2)).powf(-(1.0/(GAMMA-1.0))-1.0))/vcas
 }
 
 /// Computes impact pressure from true airspeed (subsonic) for scalar values of TAS, Pamb, and rho
