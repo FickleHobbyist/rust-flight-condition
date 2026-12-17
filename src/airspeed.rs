@@ -151,9 +151,24 @@ pub fn qc_to_mach(qc: &[f64], Pamb: &[f64]) -> Vec<f64> {
 }
 
 pub fn qc_to_cas(qc: &[f64]) -> Vec<f64> {
-    // TODO: Update for subsonic/supersonic discrepancy
+    // implementation via https://en.wikipedia.org/wiki/Calibrated_airspeed#Calculation_from_impact_pressure
     qc.iter().map(|qc| {
-        A0 * (5.0*( (qc/P0+1.0).powf((GAMMA-1.0)/GAMMA) - 1.0 )).sqrt()
+        let mut vcas = A0 * (5.0*( (qc/P0+1.0).powf((GAMMA-1.0)/GAMMA) - 1.0 )).sqrt();
+        if vcas >= A0 {
+            let mut dV = f64::INFINITY;
+            // let mut i = 0;
+            while dV.abs() > 1e-3 {
+                let v_next = A0*(
+                    (qc/P0 + 1.0) * (7.0*(vcas/A0).powi(2) - 1.0).powf(2.5) /
+                    (6.0_f64.powf(2.5)*1.2_f64.powf(3.5))
+                ).powf(1.0/7.0);
+                dV = v_next - vcas;
+                // println!("qc_to_cas:: i: {i}, vcas: {vcas}, v_next: {v_next}, dV: {dV}");
+                // i += 1;
+                vcas = v_next;
+            }
+        }
+        vcas
     })
     .collect()
 }
@@ -183,7 +198,6 @@ pub fn tas_to_qc(vtas: &[f64], rho: &[f64], Pamb: &[f64], a: &[f64]) -> Vec<f64>
 }
 
 pub fn tas_to_mach(vtas: &[f64], a: &[f64]) -> Vec<f64> {
-    // TODO: Update for subsonic/supersonic discrepancy
     assert_eq_len!(vtas, a);
     izip!(vtas, a)
     .map(|(v, a)| {

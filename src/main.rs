@@ -35,7 +35,7 @@ fn main() {
 
     for _ in 1..=n {
         let mut fc = FlightCondition::new();
-        let vcas = vec![300.0; h.len()];
+        let vcas = vec![700.0; h.len()];
         let dT_ISA = vec![0.0; h.len()];
         fc.set_altitude(&h, AltitudeType::Geometric, Some(&dT_ISA));
         fc.set_CAS(&vcas);
@@ -62,12 +62,17 @@ fn main() {
         // 85000.0,
     ];
     
-    let vcas = vec![300.0; h.len()];
+    
 
     let dT_ISA = vec![0.0; h.len()];
 
     fc.set_altitude(&h, AltitudeType::Geometric, Some(&dT_ISA));
+
+    let vcas = vec![700.0; h.len()];
     fc.set_CAS(&vcas);
+
+    // let vtas = vec![700.0; h.len()];
+    // fc.set_TAS(&vtas);
 
 
     println!("Altitude:\n{}", fc.Position.Altitude);
